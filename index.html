@@ -1,0 +1,1679 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>미니멀 메모</title>
+  <style>
+    /* ==========================================================================
+       1. 테마 및 디자인 토큰 (CSS 변수)
+       ========================================================================== */
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
+      
+      /* 라이트 모드 */
+      --bg-outer: #e9ecef;
+      --bg-app: #ffffff;
+      --bg-surface: #f8f9fa;
+      --bg-surface-hover: #f1f3f5;
+      --border-color: #e9ecef;
+      --text-primary: #191f28;
+      --text-secondary: #6b7684;
+      --text-muted: #adb5bd;
+      --accent: #191f28;
+      --accent-text: #ffffff;
+      --danger: #e03131;
+      --danger-bg: #fff5f5;
+      --shadow-fab: 0 8px 20px rgba(0, 0, 0, 0.16);
+      --shadow-app: 0 16px 48px rgba(0, 0, 0, 0.08);
+      --modal-backdrop: rgba(0, 0, 0, 0.35);
+      --status-saved: #2b8a3e;
+    }
+
+    [data-theme="dark"] {
+      /* 다크 모드 */
+      --bg-outer: #09090b;
+      --bg-app: #121214;
+      --bg-surface: #1c1c1f;
+      --bg-surface-hover: #27272b;
+      --border-color: #27272b;
+      --text-primary: #f4f4f5;
+      --text-secondary: #a1a1aa;
+      --text-muted: #52525b;
+      --accent: #f4f4f5;
+      --accent-text: #121214;
+      --danger: #ff6b6b;
+      --danger-bg: #2c1618;
+      --shadow-fab: 0 8px 24px rgba(0, 0, 0, 0.5);
+      --shadow-app: 0 16px 48px rgba(0, 0, 0, 0.6);
+      --modal-backdrop: rgba(0, 0, 0, 0.65);
+      --status-saved: #51cf66;
+    }
+
+    /* ==========================================================================
+       2. 기본 리셋 및 레이아웃
+       ========================================================================== */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      font-family: var(--font-sans);
+      background-color: var(--bg-outer);
+      color: var(--text-primary);
+      overflow: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* 데스크톱에서는 중앙 스마트폰 프레임처럼 표시 */
+    .app-container {
+      position: relative;
+      width: 100%;
+      max-width: 480px;
+      height: 100dvh;
+      margin: 0 auto;
+      background-color: var(--bg-app);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: var(--shadow-app);
+      transition: background-color 0.25s ease;
+    }
+
+    @media (max-width: 480px) {
+      .app-container {
+        max-width: 100%;
+        box-shadow: none;
+      }
+    }
+
+    /* ==========================================================================
+       3. 공통 컴포넌트 (헤더, 버튼, 아이콘)
+       ========================================================================== */
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-app);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, background-color 0.25s ease;
+    }
+
+    #listScreen {
+      z-index: 1;
+    }
+
+    #editorScreen {
+      z-index: 20;
+    }
+
+    .screen.hidden-right {
+      transform: translateX(100%);
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    .screen.hidden-left {
+      transform: translateX(-25%);
+      pointer-events: none;
+      opacity: 0.6;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+      border-bottom: 1px solid var(--border-color);
+      flex-shrink: 0;
+      background-color: var(--bg-app);
+      transition: border-color 0.25s ease, background-color 0.25s ease;
+    }
+
+    .header-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .icon-btn:hover {
+      background-color: var(--bg-surface-hover);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .icon-btn.danger {
+      color: var(--danger);
+    }
+
+    .icon-btn.danger:hover {
+      background-color: var(--danger-bg);
+    }
+
+    .icon-btn svg {
+      width: 22px;
+      height: 22px;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      stroke: currentColor;
+    }
+
+    /* ==========================================================================
+       4. 목록 화면 (검색바, 메모 카드 리스트, 플로팅 버튼)
+       ========================================================================== */
+    .search-wrapper {
+      padding: 12px 16px;
+      flex-shrink: 0;
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      width: 18px;
+      height: 18px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 11px 36px 11px 38px;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-input:focus {
+      border-color: var(--text-secondary);
+      background-color: var(--bg-app);
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 8px;
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 50%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .search-clear.visible {
+      display: flex;
+    }
+
+    /* 게시판(카테고리) 필터 바 */
+    .board-bar-wrapper {
+      padding: 0 16px 10px;
+      flex-shrink: 0;
+    }
+
+    .board-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      -webkit-overflow-scrolling: touch;
+      padding: 2px 0;
+    }
+
+    .board-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .board-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+      flex-shrink: 0;
+    }
+
+    .board-chip:active {
+      transform: scale(0.95);
+    }
+
+    .board-chip.active {
+      background-color: var(--accent);
+      color: var(--accent-text);
+      border-color: var(--accent);
+    }
+
+    .board-chip-count {
+      font-size: 0.74rem;
+      opacity: 0.75;
+      font-weight: 600;
+    }
+
+    .board-manage-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px dashed var(--border-color);
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .board-manage-btn:hover {
+      background-color: var(--bg-surface-hover);
+      color: var(--text-primary);
+    }
+
+    .memo-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 16px calc(92px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .memo-card {
+      padding: 16px;
+      border-radius: 14px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .memo-card:hover {
+      background-color: var(--bg-surface-hover);
+    }
+
+    .memo-card:active {
+      transform: scale(0.985);
+    }
+
+    .memo-card-title {
+      font-size: 1.02rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      letter-spacing: -0.01em;
+    }
+
+    .memo-card-preview {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      line-height: 1.45;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      word-break: break-word;
+    }
+
+    .memo-card-date {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .memo-card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .memo-card-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background-color: var(--bg-app);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      font-size: 0.72rem;
+      font-weight: 500;
+      max-width: 140px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: var(--text-muted);
+      padding: 40px 24px;
+      gap: 12px;
+    }
+
+    .empty-state svg {
+      width: 48px;
+      height: 48px;
+      stroke: var(--text-muted);
+      opacity: 0.5;
+    }
+
+    .empty-state p {
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    /* 우측 하단 플로팅 작성 버튼 (+) */
+    .fab {
+      position: absolute;
+      right: 20px;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: none;
+      background-color: var(--accent);
+      color: var(--accent-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: var(--shadow-fab);
+      transition: transform 0.15s ease, opacity 0.2s ease, background-color 0.25s ease;
+      z-index: 10;
+    }
+
+    .fab:active {
+      transform: scale(0.92);
+    }
+
+    .fab svg {
+      width: 26px;
+      height: 26px;
+      stroke: currentColor;
+      stroke-width: 2.4;
+      stroke-linecap: round;
+    }
+
+    /* ==========================================================================
+       5. 편집 화면
+       ========================================================================== */
+    .editor-status {
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: color 0.2s ease;
+    }
+
+    .editor-status.saved {
+      color: var(--status-saved);
+    }
+
+    .editor-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 16px 20px calc(24px + env(safe-area-inset-bottom));
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .editor-title-input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      outline: none;
+      padding: 4px 0 12px;
+      border-bottom: 1px solid transparent;
+      transition: border-color 0.2s ease;
+    }
+
+    .editor-title-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .editor-meta {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+    }
+
+    .editor-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .editor-meta-row .editor-meta {
+      margin-bottom: 0;
+    }
+
+    .board-select-pill {
+      appearance: none;
+      -webkit-appearance: none;
+      padding: 6px 28px 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-surface);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7684' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      outline: none;
+      max-width: 160px;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .board-select-pill:focus {
+      border-color: var(--text-secondary);
+    }
+
+    .editor-content-input {
+      flex: 1;
+      width: 100%;
+      min-height: 200px;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 1rem;
+      line-height: 1.7;
+      resize: none;
+      outline: none;
+    }
+
+    .editor-content-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       6. 커스텀 삭제 확인 모달 (alert/confirm 미사용)
+       ========================================================================== */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: var(--modal-backdrop);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 100;
+    }
+
+    .modal-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 320px;
+      background-color: var(--bg-app);
+      border: 1px solid var(--border-color);
+      border-radius: 18px;
+      padding: 22px 20px 18px;
+      box-shadow: var(--shadow-app);
+      transform: scale(0.95);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .modal-overlay.open .modal-card {
+      transform: scale(1);
+    }
+
+    .modal-title {
+      font-size: 1.08rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .modal-desc {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      margin-bottom: 20px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-secondary {
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+    }
+
+    .btn-danger {
+      background-color: var(--danger);
+      color: #ffffff;
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: var(--accent-text);
+    }
+
+    /* 게시판 관리 모달 */
+    .board-modal-card {
+      max-width: 380px;
+      max-height: 80dvh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .board-add-form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .board-add-input {
+      flex: 1;
+      padding: 10px 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.92rem;
+      outline: none;
+    }
+
+    .board-add-input:focus {
+      border-color: var(--text-secondary);
+    }
+
+    .board-add-btn {
+      flex: 0 0 auto;
+      padding: 10px 16px;
+    }
+
+    .board-error-msg {
+      font-size: 0.8rem;
+      color: var(--danger);
+      margin-top: -8px;
+      margin-bottom: 10px;
+      min-height: 16px;
+    }
+
+    .board-manage-list {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+      max-height: 40dvh;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .board-manage-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+    }
+
+    .board-manage-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .board-manage-name {
+      font-size: 0.93rem;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .board-manage-count {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .board-manage-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .board-manage-actions .icon-btn {
+      width: 32px;
+      height: 32px;
+    }
+
+    .board-manage-actions .icon-btn svg {
+      width: 17px;
+      height: 17px;
+    }
+
+    .board-rename-input {
+      flex: 1;
+      min-width: 0;
+      padding: 6px 10px;
+      border: 1px solid var(--text-secondary);
+      border-radius: 8px;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.9rem;
+      outline: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- ==================== 1. 메모 목록 화면 ==================== -->
+    <section id="listScreen" class="screen">
+      <header class="header">
+        <h1 class="header-title">메모</h1>
+        <div class="header-actions">
+          <button id="themeToggleBtn" class="icon-btn" aria-label="테마 전환" title="다크/라이트 모드 전환">
+            <!-- JS에서 현재 테마에 맞는 해/달 아이콘 렌더링 -->
+          </button>
+        </div>
+      </header>
+
+      <div class="search-wrapper">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input id="searchInput" type="text" class="search-input" placeholder="제목 또는 내용 검색..." autocomplete="off" />
+          <button id="searchClearBtn" class="search-clear" aria-label="검색어 지우기">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="board-bar-wrapper">
+        <nav id="boardBar" class="board-bar" aria-label="게시판 필터">
+          <!-- 게시판 칩과 + 관리 버튼이 동적으로 렌더링됩니다 -->
+        </nav>
+      </div>
+
+      <main id="memoList" class="memo-list">
+        <!-- 메모 카드들이 여기에 동적으로 렌더링됩니다 -->
+      </main>
+
+      <button id="newMemoBtn" class="fab" aria-label="새 메모 작성">
+        <svg viewBox="0 0 24 24" fill="none">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
+    </section>
+
+    <!-- ==================== 2. 메모 편집 화면 ==================== -->
+    <section id="editorScreen" class="screen hidden-right">
+      <header class="header">
+        <button id="backBtn" class="icon-btn" aria-label="뒤로가기">
+          <svg viewBox="0 0 24 24">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+
+        <div id="saveStatus" class="editor-status saved">
+          <span id="saveStatusText">저장됨</span>
+        </div>
+
+        <button id="deleteBtn" class="icon-btn danger" aria-label="메모 삭제" title="메모 삭제">
+          <svg viewBox="0 0 24 24">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+            <path d="M10 11v6"></path>
+            <path d="M14 11v6"></path>
+            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+          </svg>
+        </button>
+      </header>
+
+      <div class="editor-body">
+        <input id="editorTitle" type="text" class="editor-title-input" placeholder="제목" autocomplete="off" />
+        <div class="editor-meta-row">
+          <div id="editorDate" class="editor-meta"></div>
+          <select id="editorBoardSelect" class="board-select-pill" aria-label="게시판 선택">
+            <!-- 게시판 옵션이 동적으로 렌더링됩니다 -->
+          </select>
+        </div>
+        <textarea id="editorContent" class="editor-content-input" placeholder="내용을 입력하세요..."></textarea>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== 3. 삭제 확인 모달 ==================== -->
+  <div id="deleteModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="modal-card">
+      <h2 id="deleteModalTitle" class="modal-title">메모를 삭제할까요?</h2>
+      <p class="modal-desc">삭제한 메모는 다시 복구할 수 없습니다.</p>
+      <div class="modal-actions">
+        <button id="cancelDeleteBtn" class="btn btn-secondary">취소</button>
+        <button id="confirmDeleteBtn" class="btn btn-danger">삭제</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 4. 게시판 관리 모달 ==================== -->
+  <div id="boardManageModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="boardManageTitle">
+    <div class="modal-card board-modal-card">
+      <h2 id="boardManageTitle" class="modal-title">게시판 관리</h2>
+      <form id="boardAddForm" class="board-add-form" autocomplete="off">
+        <input id="boardAddInput" type="text" class="board-add-input" placeholder="새 게시판 이름..." maxlength="20" />
+        <button type="submit" class="btn btn-primary board-add-btn">추가</button>
+      </form>
+      <div id="boardErrorMsg" class="board-error-msg"></div>
+      <div id="boardManageList" class="board-manage-list">
+        <!-- 게시판 목록이 동적으로 렌더링됩니다 -->
+      </div>
+      <div class="modal-actions">
+        <button id="closeBoardManageBtn" class="btn btn-secondary">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 5. 게시판 삭제 확인 모달 ==================== -->
+  <div id="deleteBoardModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="deleteBoardModalTitle">
+    <div class="modal-card">
+      <h2 id="deleteBoardModalTitle" class="modal-title">게시판을 삭제할까요?</h2>
+      <p id="deleteBoardModalDesc" class="modal-desc">게시판 안의 메모는 삭제되지 않고 '미분류'로 안전하게 이동됩니다.</p>
+      <div class="modal-actions">
+        <button id="cancelDeleteBoardBtn" class="btn btn-secondary">취소</button>
+        <button id="confirmDeleteBoardBtn" class="btn btn-danger">삭제</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ======================================================================
+         상수 및 상태
+         ====================================================================== */
+      const STORAGE_KEY_MEMOS = 'minimal_memo_items_v1';
+      const STORAGE_KEY_BOARDS = 'minimal_memo_boards_v1';
+      const STORAGE_KEY_THEME = 'minimal_memo_theme_v1';
+
+      const BOARD_ALL = '__ALL__';
+      const BOARD_UNASSIGNED = '__UNASSIGNED__';
+
+      let memos = [];
+      let boards = [];
+      let activeBoardId = BOARD_ALL;
+      let currentMemoId = null;
+      let saveTimer = null;
+      let editingBoardId = null;
+      let pendingDeleteBoardId = null;
+
+      /* ======================================================================
+         DOM 요소 참조
+         ====================================================================== */
+      const listScreen = document.getElementById('listScreen');
+      const editorScreen = document.getElementById('editorScreen');
+      const themeToggleBtn = document.getElementById('themeToggleBtn');
+      const searchInput = document.getElementById('searchInput');
+      const searchClearBtn = document.getElementById('searchClearBtn');
+      const boardBarEl = document.getElementById('boardBar');
+      const memoListEl = document.getElementById('memoList');
+      const newMemoBtn = document.getElementById('newMemoBtn');
+
+      const backBtn = document.getElementById('backBtn');
+      const saveStatus = document.getElementById('saveStatus');
+      const saveStatusText = document.getElementById('saveStatusText');
+      const deleteBtn = document.getElementById('deleteBtn');
+      const editorTitle = document.getElementById('editorTitle');
+      const editorDate = document.getElementById('editorDate');
+      const editorBoardSelect = document.getElementById('editorBoardSelect');
+      const editorContent = document.getElementById('editorContent');
+
+      const deleteModal = document.getElementById('deleteModal');
+      const cancelDeleteBtn = document.getElementById('cancelDeleteBtn');
+      const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
+
+      const boardManageModal = document.getElementById('boardManageModal');
+      const boardAddForm = document.getElementById('boardAddForm');
+      const boardAddInput = document.getElementById('boardAddInput');
+      const boardErrorMsg = document.getElementById('boardErrorMsg');
+      const boardManageList = document.getElementById('boardManageList');
+      const closeBoardManageBtn = document.getElementById('closeBoardManageBtn');
+
+      const deleteBoardModal = document.getElementById('deleteBoardModal');
+      const deleteBoardModalDesc = document.getElementById('deleteBoardModalDesc');
+      const cancelDeleteBoardBtn = document.getElementById('cancelDeleteBoardBtn');
+      const confirmDeleteBoardBtn = document.getElementById('confirmDeleteBoardBtn');
+
+      /* ======================================================================
+         테마 (다크 / 라이트 모드)
+         ====================================================================== */
+      function updateThemeIcon(theme) {
+        if (theme === 'dark') {
+          themeToggleBtn.innerHTML = `<svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>`;
+        } else {
+          themeToggleBtn.innerHTML = `<svg viewBox="0 0 24 24">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>`;
+        }
+      }
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        updateThemeIcon(theme);
+        try {
+          localStorage.setItem(STORAGE_KEY_THEME, theme);
+        } catch (e) {
+          console.warn('테마 저장 실패:', e);
+        }
+      }
+
+      function initTheme() {
+        let savedTheme = 'light';
+        try {
+          savedTheme = localStorage.getItem(STORAGE_KEY_THEME) ||
+            (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        } catch (e) {
+          savedTheme = 'light';
+        }
+        applyTheme(savedTheme);
+        themeToggleBtn.addEventListener('click', () => {
+          const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+          applyTheme(current === 'dark' ? 'light' : 'dark');
+        });
+      }
+
+      /* ======================================================================
+         localStorage 데이터 로드 / 저장 및 게시판 헬퍼
+         ====================================================================== */
+      function saveBoardsToStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY_BOARDS, JSON.stringify(boards));
+        } catch (e) {
+          console.warn('게시판 저장 실패:', e);
+        }
+      }
+
+      function saveMemosToStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY_MEMOS, JSON.stringify(memos));
+        } catch (e) {
+          console.warn('메모 저장 실패:', e);
+        }
+      }
+
+      function loadBoards() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_BOARDS);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              boards = parsed;
+              return;
+            }
+          }
+        } catch (e) {
+          console.warn('게시판 불러오기 실패:', e);
+        }
+        boards = [
+          { id: 'board-daily', name: '일상' },
+          { id: 'board-idea', name: '아이디어' },
+          { id: 'board-work', name: '업무' }
+        ];
+        saveBoardsToStorage();
+      }
+
+      function loadMemos() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_MEMOS);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              memos = parsed;
+              return;
+            }
+          }
+        } catch (e) {
+          console.warn('메모 불러오기 실패:', e);
+        }
+        memos = [
+          {
+            id: 'memo-welcome',
+            title: '미니멀 메모에 오신 것을 환영합니다',
+            content: '• 우측 하단 + 버튼을 눌러 새 메모를 작성하세요.\n• 상단 게시판 탭으로 메모를 분류할 수 있습니다.\n• 작성 중인 내용은 자동으로 저장됩니다.',
+            boardId: boards[0] ? boards[0].id : BOARD_UNASSIGNED,
+            updatedAt: Date.now()
+          }
+        ];
+        saveMemosToStorage();
+      }
+
+      function getBoardName(boardId) {
+        if (!boardId || boardId === BOARD_UNASSIGNED) return '미분류';
+        const found = boards.find((b) => b.id === boardId);
+        return found ? found.name : '미분류';
+      }
+
+      function countMemosInBoard(boardId) {
+        if (boardId === BOARD_ALL) return memos.length;
+        if (boardId === BOARD_UNASSIGNED) {
+          return memos.filter((m) => !m.boardId || m.boardId === BOARD_UNASSIGNED || !boards.some((b) => b.id === m.boardId)).length;
+        }
+        return memos.filter((m) => m.boardId === boardId).length;
+      }
+
+      /* ======================================================================
+         유틸리티 함수 (날짜 포맷)
+         ====================================================================== */
+      function formatDate(timestamp) {
+        if (!timestamp) return '';
+        const date = new Date(timestamp);
+        if (Number.isNaN(date.getTime())) return '';
+
+        const now = new Date();
+        const isToday =
+          date.getFullYear() === now.getFullYear() &&
+          date.getMonth() === now.getMonth() &&
+          date.getDate() === now.getDate();
+
+        const hh = String(date.getHours()).padStart(2, '0');
+        const mm = String(date.getMinutes()).padStart(2, '0');
+
+        if (isToday) {
+          return `오늘 ${hh}:${mm}`;
+        }
+
+        const yyyy = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${yyyy}.${month}.${day} ${hh}:${mm}`;
+      }
+
+      /* ======================================================================
+         게시판 필터 바 & 셀렉트 박스 렌더링
+         ====================================================================== */
+      function renderBoardBar() {
+        boardBarEl.innerHTML = '';
+
+        const items = [
+          { id: BOARD_ALL, name: '전체', count: countMemosInBoard(BOARD_ALL) },
+          ...boards.map((b) => ({ id: b.id, name: b.name, count: countMemosInBoard(b.id) }))
+        ];
+
+        const unassignedCount = countMemosInBoard(BOARD_UNASSIGNED);
+        if (unassignedCount > 0 || activeBoardId === BOARD_UNASSIGNED) {
+          items.push({ id: BOARD_UNASSIGNED, name: '미분류', count: unassignedCount });
+        }
+
+        const fragment = document.createDocumentFragment();
+        items.forEach((item) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'board-chip' + (activeBoardId === item.id ? ' active' : '');
+          btn.innerHTML = `<span></span><span class="board-chip-count">${item.count}</span>`;
+          btn.firstElementChild.textContent = item.name;
+          btn.addEventListener('click', () => {
+            activeBoardId = item.id;
+            renderBoardBar();
+            renderMemoList();
+          });
+          fragment.appendChild(btn);
+        });
+
+        const manageBtn = document.createElement('button');
+        manageBtn.type = 'button';
+        manageBtn.className = 'board-manage-btn';
+        manageBtn.textContent = '+ 관리';
+        manageBtn.addEventListener('click', openBoardManageModal);
+        fragment.appendChild(manageBtn);
+
+        boardBarEl.appendChild(fragment);
+      }
+
+      function renderEditorBoardSelect(selectedId) {
+        editorBoardSelect.innerHTML = '';
+        const unassignedOpt = document.createElement('option');
+        unassignedOpt.value = BOARD_UNASSIGNED;
+        unassignedOpt.textContent = '미분류';
+        editorBoardSelect.appendChild(unassignedOpt);
+
+        boards.forEach((b) => {
+          const opt = document.createElement('option');
+          opt.value = b.id;
+          opt.textContent = b.name;
+          editorBoardSelect.appendChild(opt);
+        });
+
+        const valid = selectedId && boards.some((b) => b.id === selectedId) ? selectedId : BOARD_UNASSIGNED;
+        editorBoardSelect.value = valid;
+      }
+
+      /* ======================================================================
+         메모 목록 렌더링
+         ====================================================================== */
+      function renderMemoList() {
+        const query = searchInput.value.trim().toLowerCase();
+        searchClearBtn.classList.toggle('visible', query.length > 0);
+
+        const filtered = memos
+          .filter((memo) => {
+            // 게시판 필터 적용
+            if (activeBoardId === BOARD_UNASSIGNED) {
+              const isUnassigned = !memo.boardId || memo.boardId === BOARD_UNASSIGNED || !boards.some((b) => b.id === memo.boardId);
+              if (!isUnassigned) return false;
+            } else if (activeBoardId !== BOARD_ALL) {
+              if (memo.boardId !== activeBoardId) return false;
+            }
+
+            // 검색어 필터 적용
+            if (!query) return true;
+            return (
+              memo.title.toLowerCase().includes(query) ||
+              memo.content.toLowerCase().includes(query)
+            );
+          })
+          .sort((a, b) => b.updatedAt - a.updatedAt);
+
+        memoListEl.innerHTML = '';
+
+        if (filtered.length === 0) {
+          const emptyDiv = document.createElement('div');
+          emptyDiv.className = 'empty-state';
+          emptyDiv.innerHTML = query
+            ? `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                 <circle cx="11" cy="11" r="8"></circle>
+                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+               </svg>
+               <p>검색 결과가 없습니다.</p>`
+            : `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                 <polyline points="14 2 14 8 20 8"></polyline>
+                 <line x1="16" y1="13" x2="8" y2="13"></line>
+                 <line x1="16" y1="17" x2="8" y2="17"></line>
+               </svg>
+               <p>아직 작성된 메모가 없습니다.<br>우측 하단 + 버튼을 눌러 시작해 보세요.</p>`;
+          memoListEl.appendChild(emptyDiv);
+          return;
+        }
+
+        const fragment = document.createDocumentFragment();
+        filtered.forEach((memo) => {
+          const card = document.createElement('article');
+          card.className = 'memo-card';
+          card.setAttribute('tabindex', '0');
+
+          const titleEl = document.createElement('div');
+          titleEl.className = 'memo-card-title';
+          titleEl.textContent = memo.title.trim() || '제목 없음';
+
+          const previewEl = document.createElement('div');
+          previewEl.className = 'memo-card-preview';
+          previewEl.textContent = memo.content.trim() || '내용 없음';
+
+          const footerEl = document.createElement('div');
+          footerEl.className = 'memo-card-footer';
+
+          const dateEl = document.createElement('div');
+          dateEl.className = 'memo-card-date';
+          dateEl.textContent = formatDate(memo.updatedAt);
+
+          const badgeEl = document.createElement('span');
+          badgeEl.className = 'memo-card-badge';
+          badgeEl.textContent = getBoardName(memo.boardId);
+
+          footerEl.appendChild(dateEl);
+          footerEl.appendChild(badgeEl);
+
+          card.appendChild(titleEl);
+          card.appendChild(previewEl);
+          card.appendChild(footerEl);
+
+          card.addEventListener('click', () => openEditor(memo.id));
+          card.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openEditor(memo.id);
+            }
+          });
+
+          fragment.appendChild(card);
+        });
+
+        memoListEl.appendChild(fragment);
+      }
+
+      /* ======================================================================
+         화면 전환 (목록 <-> 편집)
+         ====================================================================== */
+      function openEditor(id) {
+        const memo = memos.find((m) => m.id === id);
+        if (!memo) return;
+
+        currentMemoId = id;
+        editorTitle.value = memo.title;
+        editorContent.value = memo.content;
+        editorDate.textContent = `마지막 수정: ${formatDate(memo.updatedAt)}`;
+        renderEditorBoardSelect(memo.boardId);
+        setSaveStatus('saved');
+
+        listScreen.classList.add('hidden-left');
+        editorScreen.classList.remove('hidden-right');
+
+        // 새 메모인 경우 제목 입력란에 포커스
+        if (!memo.title && !memo.content) {
+          setTimeout(() => editorTitle.focus(), 250);
+        }
+      }
+
+      function closeEditor() {
+        flushPendingSave();
+
+        // 제목과 내용이 모두 비어있는 새 메모는 목록으로 돌아갈 때 자동 정리
+        const idx = memos.findIndex((m) => m.id === currentMemoId);
+        if (idx !== -1 && !memos[idx].title.trim() && !memos[idx].content.trim()) {
+          memos.splice(idx, 1);
+          saveMemosToStorage();
+        }
+
+        currentMemoId = null;
+        editorTitle.blur();
+        editorContent.blur();
+
+        editorScreen.classList.add('hidden-right');
+        listScreen.classList.remove('hidden-left');
+        renderBoardBar();
+        renderMemoList();
+      }
+
+      function createNewMemo() {
+        const defaultBoardId =
+          activeBoardId !== BOARD_ALL && activeBoardId !== BOARD_UNASSIGNED && boards.some((b) => b.id === activeBoardId)
+            ? activeBoardId
+            : BOARD_UNASSIGNED;
+
+        const newMemo = {
+          id: 'memo-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+          title: '',
+          content: '',
+          boardId: defaultBoardId,
+          updatedAt: Date.now()
+        };
+        memos.unshift(newMemo);
+        saveMemosToStorage();
+        openEditor(newMemo.id);
+      }
+
+      /* ======================================================================
+         자동 저장 (디바운스 250ms)
+         ====================================================================== */
+      function setSaveStatus(state) {
+        if (state === 'saving') {
+          saveStatus.classList.remove('saved');
+          saveStatusText.textContent = '저장 중...';
+        } else {
+          saveStatus.classList.add('saved');
+          saveStatusText.textContent = '저장됨';
+        }
+      }
+
+      function commitSave() {
+        if (!currentMemoId) return;
+        const memo = memos.find((m) => m.id === currentMemoId);
+        if (!memo) return;
+
+        memo.title = editorTitle.value;
+        memo.content = editorContent.value;
+        memo.boardId = editorBoardSelect.value || BOARD_UNASSIGNED;
+        memo.updatedAt = Date.now();
+
+        saveMemosToStorage();
+        editorDate.textContent = `마지막 수정: ${formatDate(memo.updatedAt)}`;
+        setSaveStatus('saved');
+      }
+
+      function scheduleSave() {
+        setSaveStatus('saving');
+        if (saveTimer) clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+          commitSave();
+          saveTimer = null;
+        }, 250);
+      }
+
+      function flushPendingSave() {
+        if (saveTimer) {
+          clearTimeout(saveTimer);
+          saveTimer = null;
+          commitSave();
+        }
+      }
+
+      /* ======================================================================
+         삭제 확인 모달
+         ====================================================================== */
+      function openDeleteModal() {
+        if (!currentMemoId) return;
+        deleteModal.classList.add('open');
+      }
+
+      function closeDeleteModal() {
+        deleteModal.classList.remove('open');
+      }
+
+      function confirmDelete() {
+        if (saveTimer) {
+          clearTimeout(saveTimer);
+          saveTimer = null;
+        }
+        memos = memos.filter((m) => m.id !== currentMemoId);
+        saveMemosToStorage();
+        closeDeleteModal();
+
+        currentMemoId = null;
+        editorScreen.classList.add('hidden-right');
+        listScreen.classList.remove('hidden-left');
+        renderBoardBar();
+        renderMemoList();
+      }
+
+      /* ======================================================================
+         게시판 관리 모달 (추가 / 이름 변경 / 삭제)
+         ====================================================================== */
+      function setBoardError(msg) {
+        boardErrorMsg.textContent = msg || '';
+      }
+
+      function openBoardManageModal() {
+        editingBoardId = null;
+        boardAddInput.value = '';
+        setBoardError('');
+        renderBoardManageList();
+        boardManageModal.classList.add('open');
+      }
+
+      function closeBoardManageModal() {
+        editingBoardId = null;
+        setBoardError('');
+        boardManageModal.classList.remove('open');
+        renderBoardBar();
+        renderMemoList();
+      }
+
+      function renderBoardManageList() {
+        boardManageList.innerHTML = '';
+
+        if (boards.length === 0) {
+          const empty = document.createElement('div');
+          empty.style.cssText = 'text-align:center; padding:16px 0; color:var(--text-muted); font-size:0.88rem;';
+          empty.textContent = '생성된 게시판이 없습니다.';
+          boardManageList.appendChild(empty);
+          return;
+        }
+
+        boards.forEach((board) => {
+          const row = document.createElement('div');
+          row.className = 'board-manage-item';
+
+          if (editingBoardId === board.id) {
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'board-rename-input';
+            input.value = board.name;
+            input.maxLength = 20;
+
+            const saveRename = () => {
+              const newName = input.value.trim();
+              if (!newName) {
+                setBoardError('게시판 이름을 입력해 주세요.');
+                return;
+              }
+              const duplicate = boards.some((b) => b.id !== board.id && b.name.toLowerCase() === newName.toLowerCase());
+              if (duplicate) {
+                setBoardError('이미 존재하는 게시판 이름입니다.');
+                return;
+              }
+              board.name = newName;
+              saveBoardsToStorage();
+              editingBoardId = null;
+              setBoardError('');
+              renderBoardManageList();
+            };
+
+            input.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                saveRename();
+              } else if (e.key === 'Escape') {
+                editingBoardId = null;
+                setBoardError('');
+                renderBoardManageList();
+              }
+            });
+
+            const actions = document.createElement('div');
+            actions.className = 'board-manage-actions';
+
+            const okBtn = document.createElement('button');
+            okBtn.type = 'button';
+            okBtn.className = 'icon-btn';
+            okBtn.title = '저장';
+            okBtn.innerHTML = `<svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+            okBtn.addEventListener('click', saveRename);
+
+            const cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.className = 'icon-btn';
+            cancelBtn.title = '취소';
+            cancelBtn.innerHTML = `<svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+            cancelBtn.addEventListener('click', () => {
+              editingBoardId = null;
+              setBoardError('');
+              renderBoardManageList();
+            });
+
+            actions.appendChild(okBtn);
+            actions.appendChild(cancelBtn);
+            row.appendChild(input);
+            row.appendChild(actions);
+
+            setTimeout(() => input.focus(), 50);
+          } else {
+            const info = document.createElement('div');
+            info.className = 'board-manage-info';
+
+            const nameEl = document.createElement('span');
+            nameEl.className = 'board-manage-name';
+            nameEl.textContent = board.name;
+
+            const countEl = document.createElement('span');
+            countEl.className = 'board-manage-count';
+            countEl.textContent = `(${countMemosInBoard(board.id)})`;
+
+            info.appendChild(nameEl);
+            info.appendChild(countEl);
+
+            const actions = document.createElement('div');
+            actions.className = 'board-manage-actions';
+
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'icon-btn';
+            editBtn.title = '이름 변경';
+            editBtn.innerHTML = `<svg viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`;
+            editBtn.addEventListener('click', () => {
+              editingBoardId = board.id;
+              setBoardError('');
+              renderBoardManageList();
+            });
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'icon-btn danger';
+            delBtn.title = '삭제';
+            delBtn.innerHTML = `<svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>`;
+            delBtn.addEventListener('click', () => openDeleteBoardModal(board.id));
+
+            actions.appendChild(editBtn);
+            actions.appendChild(delBtn);
+
+            row.appendChild(info);
+            row.appendChild(actions);
+          }
+
+          boardManageList.appendChild(row);
+        });
+      }
+
+      function handleAddBoard(e) {
+        e.preventDefault();
+        const name = boardAddInput.value.trim();
+        if (!name) {
+          setBoardError('게시판 이름을 입력해 주세요.');
+          return;
+        }
+        if (boards.some((b) => b.name.toLowerCase() === name.toLowerCase())) {
+          setBoardError('이미 존재하는 게시판 이름입니다.');
+          return;
+        }
+
+        boards.push({
+          id: 'board-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          name
+        });
+        saveBoardsToStorage();
+        boardAddInput.value = '';
+        setBoardError('');
+        renderBoardManageList();
+      }
+
+      function openDeleteBoardModal(boardId) {
+        const board = boards.find((b) => b.id === boardId);
+        if (!board) return;
+        pendingDeleteBoardId = boardId;
+        const count = countMemosInBoard(boardId);
+        deleteBoardModalDesc.textContent =
+          count > 0
+            ? `'${board.name}' 게시판의 메모 ${count}개는 삭제되지 않고 '미분류'로 안전하게 이동됩니다.`
+            : `'${board.name}' 게시판을 삭제합니다.`;
+        deleteBoardModal.classList.add('open');
+      }
+
+      function closeDeleteBoardModal() {
+        pendingDeleteBoardId = null;
+        deleteBoardModal.classList.remove('open');
+      }
+
+      function confirmDeleteBoard() {
+        if (!pendingDeleteBoardId) return;
+        // 해당 게시판의 메모들을 안전하게 미분류로 이동
+        memos.forEach((m) => {
+          if (m.boardId === pendingDeleteBoardId) {
+            m.boardId = BOARD_UNASSIGNED;
+          }
+        });
+        boards = boards.filter((b) => b.id !== pendingDeleteBoardId);
+        if (activeBoardId === pendingDeleteBoardId) {
+          activeBoardId = BOARD_ALL;
+        }
+        saveMemosToStorage();
+        saveBoardsToStorage();
+        closeDeleteBoardModal();
+        renderBoardManageList();
+        renderBoardBar();
+        renderMemoList();
+      }
+
+      /* ======================================================================
+         이벤트 리스너 바인딩
+         ====================================================================== */
+      newMemoBtn.addEventListener('click', createNewMemo);
+      backBtn.addEventListener('click', closeEditor);
+      deleteBtn.addEventListener('click', openDeleteModal);
+      cancelDeleteBtn.addEventListener('click', closeDeleteModal);
+      confirmDeleteBtn.addEventListener('click', confirmDelete);
+
+      deleteModal.addEventListener('click', (e) => {
+        if (e.target === deleteModal) closeDeleteModal();
+      });
+
+      boardAddForm.addEventListener('submit', handleAddBoard);
+      closeBoardManageBtn.addEventListener('click', closeBoardManageModal);
+      boardManageModal.addEventListener('click', (e) => {
+        if (e.target === boardManageModal) closeBoardManageModal();
+      });
+
+      cancelDeleteBoardBtn.addEventListener('click', closeDeleteBoardModal);
+      confirmDeleteBoardBtn.addEventListener('click', confirmDeleteBoard);
+      deleteBoardModal.addEventListener('click', (e) => {
+        if (e.target === deleteBoardModal) closeDeleteBoardModal();
+      });
+
+      editorTitle.addEventListener('input', scheduleSave);
+      editorContent.addEventListener('input', scheduleSave);
+      editorBoardSelect.addEventListener('change', scheduleSave);
+
+      editorTitle.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          editorContent.focus();
+        }
+      });
+
+      searchInput.addEventListener('input', renderMemoList);
+      searchClearBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        renderMemoList();
+        searchInput.focus();
+      });
+
+      // 페이지 닫기/전환 전 미저장 내용 즉시 저장
+      window.addEventListener('beforeunload', flushPendingSave);
+
+      // 앱 시작
+      function initApp() {
+        try {
+          initTheme();
+          loadBoards();
+          loadMemos();
+          renderBoardBar();
+          renderMemoList();
+        } catch (err) {
+          console.error('앱 초기화 오류:', err);
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initApp);
+      } else {
+        initApp();
+      }
+    })();
+  </script>
+</body>
+</html>
